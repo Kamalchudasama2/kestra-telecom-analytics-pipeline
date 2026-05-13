@@ -1,0 +1,44 @@
+id: api_pipeline
+
+namespace: company.telecom
+
+tasks:
+
+  - id: fetch_users
+    type: io.kestra.plugin.core.http.Request
+
+    uri: https://jsonplaceholder.typicode.com/users
+
+    method: GET
+
+  - id: process_api_data
+    type: io.kestra.plugin.scripts.python.Script
+
+    taskRunner:
+      type: io.kestra.plugin.core.runner.Process
+
+    beforeCommands:
+      - pip install pandas
+
+    script: |
+      import json
+
+      # Read API response from Kestra outputs
+      response = '''{{ outputs.fetch_users.body }}'''
+
+      users = json.loads(response)
+
+      print("===== API USERS DATA =====")
+
+      for user in users:
+          print(f"Name: {user['name']}")
+          print(f"Email: {user['email']}")
+          print(f"Company: {user['company']['name']}")
+          print("----------------------")
+
+      print(f"\nTotal Users: {len(users)}")
+
+  - id: completed
+    type: io.kestra.plugin.core.log.Log
+
+    message: "API pipeline completed successfully"

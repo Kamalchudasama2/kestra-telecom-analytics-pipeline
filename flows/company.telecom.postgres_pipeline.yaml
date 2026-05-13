@@ -1,0 +1,62 @@
+id: postgres_pipeline
+
+namespace: company.telecom
+triggers:
+
+  - id: daily_schedule
+
+    type: io.kestra.plugin.core.trigger.Schedule
+
+    cron: "0 9 * * *"
+tasks:
+
+  - id: create_table
+    type: io.kestra.plugin.jdbc.postgresql.Query
+
+    url: jdbc:postgresql://postgres:5432/telecom
+    username: kestra
+    password: kestra
+
+    sql: |
+      CREATE TABLE IF NOT EXISTS telecom_spend (
+          id SERIAL PRIMARY KEY,
+          customer VARCHAR(100),
+          network_spend INT,
+          security_spend INT,
+          voice_spend INT
+      );
+
+  - id: insert_data
+    type: io.kestra.plugin.jdbc.postgresql.Query
+
+    url: jdbc:postgresql://postgres:5432/telecom
+    username: kestra
+    password: kestra
+
+    sql: |
+      INSERT INTO telecom_spend
+      (customer, network_spend, security_spend, voice_spend)
+
+      VALUES
+      ('ABC Corp', 12000, 4000, 3000),
+      ('XYZ Ltd', 18000, 2000, 5000),
+      ('Delta Inc', 25000, 7000, 4000),
+      ('TechWave', 15000, 3000, 3500),
+      ('NovaTel', 22000, 5000, 4500);
+
+  - id: query_data
+    type: io.kestra.plugin.jdbc.postgresql.Query
+
+    url: jdbc:postgresql://postgres:5432/telecom
+    username: kestra
+    password: kestra
+
+    fetch: true
+
+    sql: |
+      SELECT * FROM telecom_spend;
+
+  - id: completion_log
+    type: io.kestra.plugin.core.log.Log
+
+    message: "PostgreSQL pipeline completed successfully"

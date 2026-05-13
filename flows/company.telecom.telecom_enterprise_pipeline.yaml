@@ -1,0 +1,128 @@
+id: telecom_enterprise_pipeline
+
+namespace: company.telecom
+
+triggers:
+
+  - id: every_5_minutes
+
+    type: io.kestra.plugin.core.trigger.Schedule
+
+    cron: "*/5 * * * *"
+
+tasks:
+
+  - id: telecom_workflow
+    type: io.kestra.plugin.core.flow.WorkingDirectory
+
+    tasks:
+
+      # STEP 1 — Fetch API Data
+      - id: fetch_users
+        type: io.kestra.plugin.core.http.Request
+
+        uri: https://jsonplaceholder.typicode.com/users
+
+        method: GET
+
+      # STEP 2 — Python Analytics + Chart Generation
+      - id: process_users
+        type: io.kestra.plugin.scripts.python.Script
+
+        taskRunner:
+          type: io.kestra.plugin.core.runner.Process
+
+        beforeCommands:
+          - pip install pandas matplotlib
+
+        outputFiles:
+          - "user_analysis_chart.png"
+          - "processed_users.csv"
+
+        script: |
+          import json
+          import pandas as pd
+          import matplotlib.pyplot as plt
+
+          response = '''{{ outputs.fetch_users.body }}'''
+
+          users = json.loads(response)
+
+          # Build dataframe
+          data = []
+
+          for user in users:
+              data.append({
+                  "name": user["name"],
+                  "email": user["email"],
+                  "company": user["company"]["name"]
+              })
+
+          df = pd.DataFrame(data)
+
+          # Save processed CSV
+          df.to_csv("processed_users.csv", index=False)
+
+          print("===== USERS DATA =====")
+          print(df)
+
+          # Company frequency chart
+          company_counts = df["company"].value_counts()
+
+          company_counts.plot(kind="bar")
+
+          plt.title("Users by Company")
+          plt.xlabel("Company")
+          plt.ylabel("Count")
+
+          plt.tight_layout()
+
+          plt.savefig("user_analysis_chart.png")
+
+          print("Chart generated successfully")
+
+      # STEP 3 — Create PostgreSQL Table
+      - id: create_table
+        type: io.kestra.plugin.jdbc.postgresql.Query
+
+        url: jdbc:postgresql://postgres:5432/telecom
+        username: kestra
+        password: kestra
+
+        sql: |
+          CREATE TABLE IF NOT EXISTS api_users (
+              id SERIAL PRIMARY KEY,
+              name VARCHAR(100),
+              email VARCHAR(100),
+              company VARCHAR(100)
+          );
+
+      # STEP 4 — Insert Sample Record
+      - id: insert_sample
+        type: io.kestra.plugin.jdbc.postgresql.Query
+
+        url: jdbc:postgresql://postgres:5432/telecom
+        username: kestra
+        password: kestra
+
+        sql: |
+          INSERT INTO api_users (name, email, company)
+          VALUES ('Demo User', 'demo@test.com', 'Telecom Analytics');
+
+      # STEP 5 — Query Database
+      - id: query_users
+        type: io.kestra.plugin.jdbc.postgresql.Query
+
+        url: jdbc:postgresql://postgres:5432/telecom
+        username: kestra
+        password: kestra
+
+        fetch: true
+
+        sql: |
+          SELECT * FROM api_users;
+
+  - id: completed
+    type: io.kestra.plugin.core.log.Log
+
+    message: "Enterprise telecom pipeline completed successfully"
