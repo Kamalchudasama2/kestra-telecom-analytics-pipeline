@@ -1,0 +1,28 @@
+version: "3"
+
+services:
+
+  kestra:
+    image: kestra/kestra:latest
+    container_name: kestra
+
+    ports:
+      - "8080:8080"
+
+    command: server local
+
+    volumes:
+      - ./data:/app/data
+      - /var/run/docker.sock:/var/run/docker.sock
+
+  postgres:
+    image: postgres:15
+    container_name: kestra-postgres
+
+    environment:
+      POSTGRES_DB: telecom
+      POSTGRES_USER: kestra
+      POSTGRES_PASSWORD: kestra
+
+    ports:
+      - "5432:5432"
